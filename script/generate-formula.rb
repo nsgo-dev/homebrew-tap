@@ -1,7 +1,8 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Writes Formula/nsgo.rb for one nsgo release, or with --nightly Formula/nsgo-nightly.rb for a nightly prerelease or a release, from the release's checksums.txt; see README.md.
+# Writes Formula/nsgo.rb for one nsgo release, or with --nightly Formula/nsgo-nightly.rb
+# for a nightly prerelease or a release, from the release's checksums.txt; see README.md.
 #
 #   script/generate-formula.rb v0.3.4
 #   script/generate-formula.rb --nightly v0.5.1-nightly.20261204
@@ -65,7 +66,7 @@ end
 
 # The two formulas install the same command, so each conflicts with the other.
 FORMULAS = {
-  "nsgo" => { class_name: "Nsgo", conflict: "nsgo-nightly" },
+  "nsgo"         => { class_name: "Nsgo", conflict: "nsgo-nightly" },
   "nsgo-nightly" => { class_name: "NsgoNightly", conflict: "nsgo" },
 }.freeze
 
@@ -82,7 +83,7 @@ def formula(name, version, base_url, sums)
   # Homebrew scans a release's version from its GitHub URL and audit --strict refuses it twice,
   # so only other URLs and nightly versions, which it misreads, state it.
   github_release = %r{\Ahttps://github\.com/[^/]+/[^/]+/releases/download/v#{Regexp.escape(version)}\z}
-  scanned = base_url.match?(github_release) && !version.include?("-")
+  scanned = base_url.match?(github_release) && version.match?(/\A[\d.]+\z/)
   version_line = scanned ? "" : "  version \"#{version}\"\n"
   spec = FORMULAS.fetch(name)
   blocks = PLATFORMS.group_by(&:first).map do |os_block, entries|

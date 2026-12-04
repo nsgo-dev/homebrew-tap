@@ -33,8 +33,8 @@ do
   sum=$(awk -v a="${archive}" '$2 == a { print $1 }' "${release}/checksums.txt")
   url_line="url \"file://${release}/${archive}\""
   # The sha256 line must follow the archive's own url line.
-  grep -A1 -F "${url_line}" "${out}" | grep -q -F "sha256 \"${sum}\"" ||
-    fail "the formula lacks ${archive} with its checksum"
+  block=$(grep -A1 -F "${url_line}" "${out}") || fail "the formula lacks ${archive}"
+  grep -q -F "sha256 \"${sum}\"" <<<"${block}" || fail "the formula lacks ${archive} with its checksum"
 done
 grep -q -F "version \"${version}\"" "${out}" || fail "the formula of a release outside GitHub lacks version ${version}"
 grep -q -F "class Nsgo < Formula" "${out}" || fail "the formula is not class Nsgo"
