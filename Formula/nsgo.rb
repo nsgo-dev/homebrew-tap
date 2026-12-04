@@ -33,6 +33,8 @@ class Nsgo < Formula
     end
   end
 
+  conflicts_with "nsgo-nightly", because: "both install `nsgo`"
+
   def install
     bin.install "nsgo"
   end

@@ -1,4 +1,4 @@
-# Keeps Formula/nsgo.rb on the latest nsgo release: it reads the release, refuses one whose checksums.txt or assets lack a darwin or linux archive, regenerates the formula with script/generate-formula.rb, audits, installs and tests it, and commits only when the formula changed. It needs no token from nsgo: the release is public and the commit uses this repository's GITHUB_TOKEN.
+# Keeps Formula/nsgo.rb on the latest nsgo release, and Formula/nsgo-nightly.rb on the latest nightly prerelease or, when a release is newer, that release: for each it reads the release, refuses one whose checksums.txt or assets lack a darwin or linux archive, regenerates the formula with script/generate-formula.rb, audits, installs and tests it, and commits only when the formula changed. It needs no token from nsgo: the release is public and the commit uses this repository's GITHUB_TOKEN.
 name: update
 
 on:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The nsgo release tag to write, such as v0.3.4 (default the latest release)
+        description: The nsgo tag to write, such as v0.3.4 for nsgo or v0.5.1-nightly.20261204 for nsgo-nightly (default the latest of each)
         required: false
         type: string
 
@@ -25,6 +25,12 @@ jobs:
   update:
     # The commit goes to main, so a run started on another branch would publish that branch's scripts.
     if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      # One at a time, so the second checks out the first's commit before pushing its own.
+      max-parallel: 1
+      matrix:
+        formula: [nsgo, nsgo-nightly]
     runs-on: macos-15
     timeout-minutes: 30
     permissions:
@@ -40,31 +46,54 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          FORMULA: ${{ matrix.formula }}
           REQUESTED: ${{ inputs.version }}
         run: |
+          stable='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          nightly='^v[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}$'
+          # A requested tag is for the formula whose form it has; the other formula follows its latest.
+          if [[ "${FORMULA}" == nsgo && "${REQUESTED}" =~ ${nightly} ]] || [[ "${FORMULA}" == nsgo-nightly && -n "${REQUESTED}" && ! "${REQUESTED}" =~ ${nightly} ]]
+          then
+            REQUESTED=""
+          fi
           if [[ -n "${REQUESTED}" ]]
           then
             release=$(gh api "repos/nsgo-dev/nsgo/releases/tags/${REQUESTED}")
           else
             release=$(gh api repos/nsgo-dev/nsgo/releases/latest)
+            if [[ "${FORMULA}" == nsgo-nightly ]]
+            then
+              # The newest nightly prerelease, unless a release has since passed it: nightlies are named X.Y.(Z+1)-nightly after the release X.Y.Z they follow.
+              latest=$(jq -r .tag_name <<<"${release}")
+              night=$(gh api "repos/nsgo-dev/nsgo/releases?per_page=50" | jq -c --arg re "${nightly}" '[.[] | select(.prerelease and (.draft | not) and (.tag_name | test($re)))] | first // empty')
+              if [[ -n "${night}" ]]
+              then
+                base=$(jq -r .tag_name <<<"${night}" | sed 's/-nightly.*//')
+                newest=$(printf '%s\n%s\n' "${latest}" "${base}" | sort -V | tail -n 1)
+                if [[ "${base}" == "${newest}" && "${base}" != "${latest}" ]]
+                then
+                  release=${night}
+                fi
+              fi
+            fi
           fi
           tag=$(jq -r .tag_name <<<"${release}")
-          if [[ ! "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ ! "${tag}" =~ ${stable} ]] && [[ "${FORMULA}" == nsgo || ! "${tag}" =~ ${nightly} ]]
           then
-            echo "::error::release ${tag} is not of the form vX.Y.Z"
+            echo "::error::release ${tag} is not a tag ${FORMULA} takes"
             exit 1
           fi
           version=${tag#v}
           echo "tag=${tag}" >>"${GITHUB_OUTPUT}"
 
           current=""
-          if [[ -f Formula/nsgo.rb ]]
+          if [[ -f "Formula/${FORMULA}.rb" ]]
           then
-            current=$(sed -n 's|.*/releases/download/\(v[^/]*\)/.*|\1|p' Formula/nsgo.rb | sort -u)
+            current=$(sed -n 's|.*/releases/download/\(v[^/]*\)/.*|\1|p' "Formula/${FORMULA}.rb" | sort -u)
           fi
           if [[ "${current}" == "${tag}" ]]
           then
-            echo "::notice::Formula/nsgo.rb already installs ${tag}"
+            echo "::notice::Formula/${FORMULA}.rb already installs ${tag}"
             echo "skip=true" >>"${GITHUB_OUTPUT}"
             exit 0
           fi
@@ -99,12 +128,19 @@ jobs:
         if: steps.release.outputs.skip == 'false'
         env:
           TAG: ${{ steps.release.outputs.tag }}
-        run: script/generate-formula.rb "${TAG}"
+          FORMULA: ${{ matrix.formula }}
+        run: |
+          if [[ "${FORMULA}" == nsgo-nightly ]]
+          then
+            script/generate-formula.rb --nightly "${TAG}"
+          else
+            script/generate-formula.rb "${TAG}"
+          fi
 
       - name: Audit, install and test the formula
         if: steps.release.outputs.skip == 'false'
         env:
-          FORMULA: ${{ steps.brew.outputs.tap-name }}/nsgo
+          FORMULA: ${{ steps.brew.outputs.tap-name }}/${{ matrix.formula }}
         run: |
           brew style --formula "${FORMULA}"
           brew audit --strict --formula "${FORMULA}"
@@ -115,14 +151,15 @@ jobs:
         if: steps.release.outputs.skip == 'false'
         env:
           TAG: ${{ steps.release.outputs.tag }}
+          FORMULA: ${{ matrix.formula }}
         run: |
-          if [[ -z "$(git status --porcelain -- Formula)" ]]
+          if [[ -z "$(git status --porcelain -- "Formula/${FORMULA}.rb")" ]]
           then
-            echo "::notice::Formula/nsgo.rb is unchanged"
+            echo "::notice::Formula/${FORMULA}.rb is unchanged"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/nsgo.rb
-          git commit -m "nsgo ${TAG#v}"
+          git add "Formula/${FORMULA}.rb"
+          git commit -m "${FORMULA} ${TAG#v}"
           git push origin HEAD:main
