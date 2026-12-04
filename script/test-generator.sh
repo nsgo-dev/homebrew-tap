@@ -16,12 +16,14 @@ nightly_version=0.0.2-nightly.20260101
 nightly_out="$(dirname "${out}")/nsgo-nightly.rb"
 nightly_release="$(dirname "${out}")/nightly"
 
-fail() {
+fail()
+{
   echo "test-generator: $*" >&2
   exit 1
 }
 
-generate() {
+generate()
+{
   ruby "${root}/script/generate-formula.rb" "$@"
 }
 
@@ -70,7 +72,8 @@ then
   fail "the formula of a GitHub release states its version"
 fi
 
-refused() {
+refused()
+{
   local name=$1
   shift
   local status=0
