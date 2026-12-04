@@ -13,7 +13,8 @@ dir=$1
 version=$2
 shift 2
 
-sha256() {
+sha256()
+{
   if command -v sha256sum >/dev/null 2>&1
   then
     sha256sum "$@"
