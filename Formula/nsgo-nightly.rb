@@ -2,7 +2,7 @@
 class NsgoNightly < Formula
   desc "Build, run and package native apps written in Go for every platform"
   homepage "https://nsgo.dev"
-  version "0.7.1-nightly.20261220"
+  version "0.7.1-nightly.20261222"
   license "Apache-2.0"
 
   livecheck do
@@ -11,25 +11,25 @@ class NsgoNightly < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.1-nightly.20261220/nsgo_0.7.1-nightly.20261220_darwin_arm64.tar.gz"
-      sha256 "d0c326a7e26a5ec1f11de6d8112544c56bc5102e8d6ada644730106aa94379b0"
+      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.1-nightly.20261222/nsgo_0.7.1-nightly.20261222_darwin_arm64.tar.gz"
+      sha256 "19bca57ab6dded637625e241440132a20d13ae76fd4cb334c36779adec9a3eac"
     end
 
     on_intel do
-      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.1-nightly.20261220/nsgo_0.7.1-nightly.20261220_darwin_amd64.tar.gz"
-      sha256 "fbb32c4627741f47e9cfea0ebc5133aecb7c1db6573ef2ed8a56c3ed17e63221"
+      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.1-nightly.20261222/nsgo_0.7.1-nightly.20261222_darwin_amd64.tar.gz"
+      sha256 "81a2f588f232fb030616b51ac55691532a75ad0830228a6ab6acf79e6b376eba"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.1-nightly.20261220/nsgo_0.7.1-nightly.20261220_linux_arm64.tar.gz"
-      sha256 "03cc0794a637f55c6d8c90f71c717786b947da86449545f989d5d293f80cd403"
+      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.1-nightly.20261222/nsgo_0.7.1-nightly.20261222_linux_arm64.tar.gz"
+      sha256 "875a9bf30e5344e22113fc6cff5c03a5c21022b7a23f9560fca6320fd3378d22"
     end
 
     on_intel do
-      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.1-nightly.20261220/nsgo_0.7.1-nightly.20261220_linux_amd64.tar.gz"
-      sha256 "63e2496b84cfad47e8ce62221421b7e6bbb265a230b384e7f31af1abc9aa1cac"
+      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.1-nightly.20261222/nsgo_0.7.1-nightly.20261222_linux_amd64.tar.gz"
+      sha256 "7f95f8752ff7f048edacc2e9d9c401355e61e4daac262298d0104fe21874bdba"
     end
   end
 
