@@ -11,25 +11,25 @@ class Nsgo < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.0/nsgo_0.7.0_darwin_arm64.tar.gz"
-      sha256 "4f2585df8d9a4db97d02c607dbbb040500226dcd575a99c3f5e0ed91125ecf73"
+      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.8.0/nsgo_0.8.0_darwin_arm64.tar.gz"
+      sha256 "7436063fbfda9d9200476d35e8cc8dae07b8a6cece8a99074cd25b2390de1a26"
     end
 
     on_intel do
-      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.0/nsgo_0.7.0_darwin_amd64.tar.gz"
-      sha256 "648a3163ef4c245076c5b7a2f4f2d365b9fcceb5e2c1c0667cdc1897fc31f290"
+      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.8.0/nsgo_0.8.0_darwin_amd64.tar.gz"
+      sha256 "80d4f7362df496bc2debd70ff8d4591b3b9831cac490fe24fefabb97cb3b0f64"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.0/nsgo_0.7.0_linux_arm64.tar.gz"
-      sha256 "cb4f5f346034b6c48744436deb92748924f64f935bca143e19c93b7b757f66b2"
+      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.8.0/nsgo_0.8.0_linux_arm64.tar.gz"
+      sha256 "1a9e7b40f14c4d97d98b1702c36ad89401c70aca8bb668f63f21eb80e6e85699"
     end
 
     on_intel do
-      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.7.0/nsgo_0.7.0_linux_amd64.tar.gz"
-      sha256 "742f0c23adaa476594c658001421249676b781d16a713bb407defbfd4d6fa31c"
+      url "https://github.com/nsgo-dev/nsgo/releases/download/v0.8.0/nsgo_0.8.0_linux_amd64.tar.gz"
+      sha256 "98c4a980829bc86ae02c386a1720b5b375f160b8477d7cef6705147b81781d78"
     end
   end
 
