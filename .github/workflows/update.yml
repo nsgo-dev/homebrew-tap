@@ -22,15 +22,55 @@ defaults:
     shell: bash -euo pipefail {0}
 
 jobs:
-  update:
+  # Most runs find nothing to do, so this decides on Linux, and the scarce macOS runners are asked for only when a formula has a release to take.
+  find:
     # The commit goes to main, so a run started on another branch would publish that branch's scripts.
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      formulas: ${{ steps.find.outputs.formulas }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Find the formulas to update
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          formulas='[]'
+          failed=false
+          for formula in nsgo nsgo-nightly
+          do
+            if ! tag=$(script/find-release.sh "${formula}" "${REQUESTED}")
+            then
+              failed=true
+            elif [[ -n "${tag}" ]]
+            then
+              echo "${formula} takes ${tag}"
+              formulas=$(jq -c --arg formula "${formula}" '. + [$formula]' <<<"${formulas}")
+            fi
+          done
+          # A formula whose release is refused fails this job but does not hold back the other.
+          echo "formulas=${formulas}" >>"${GITHUB_OUTPUT}"
+          [[ "${failed}" == false ]]
+
+  update:
+    needs: find
+    if: ${{ !cancelled() && needs.find.outputs.formulas != '' && needs.find.outputs.formulas != '[]' }}
     strategy:
       fail-fast: false
       # One at a time, so the second checks out the first's commit before pushing its own.
       max-parallel: 1
       matrix:
-        formula: [nsgo, nsgo-nightly]
+        formula: ${{ fromJSON(needs.find.outputs.formulas) }}
     runs-on: macos-15
     timeout-minutes: 30
     permissions:
@@ -42,6 +82,12 @@ jobs:
         with:
           token: ${{ github.token }}
 
+      - name: Check out the tip of main
+        run: |
+          # setup-homebrew checks out the commit the run started from, which lacks the other formula's commit and any made while this job was queued, so the push below would be refused.
+          git fetch origin main
+          git checkout --force -B main FETCH_HEAD
+
       - name: Find the release
         id: release
         env:
@@ -49,83 +95,12 @@ jobs:
           FORMULA: ${{ matrix.formula }}
           REQUESTED: ${{ inputs.version }}
         run: |
-          stable='^v[0-9]+\.[0-9]+\.[0-9]+$'
-          nightly='^v[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}$'
-          # A requested tag is for the formula whose form it has; the other formula follows its latest.
-          if [[ "${FORMULA}" == nsgo && "${REQUESTED}" =~ ${nightly} ]] || [[ "${FORMULA}" == nsgo-nightly && -n "${REQUESTED}" && ! "${REQUESTED}" =~ ${nightly} ]]
-          then
-            REQUESTED=""
-          fi
-          if [[ -n "${REQUESTED}" ]]
-          then
-            release=$(gh api "repos/nsgo-dev/nsgo/releases/tags/${REQUESTED}")
-          else
-            release=$(gh api repos/nsgo-dev/nsgo/releases/latest)
-            if [[ "${FORMULA}" == nsgo-nightly ]]
-            then
-              # The newest nightly prerelease, unless a release has since passed it: nightlies are named X.Y.(Z+1)-nightly after the release X.Y.Z they follow.
-              latest=$(jq -r .tag_name <<<"${release}")
-              night=$(gh api "repos/nsgo-dev/nsgo/releases?per_page=50" | jq -c --arg re "${nightly}" '[.[] | select(.prerelease and (.draft | not) and (.tag_name | test($re)))] | first // empty')
-              if [[ -n "${night}" ]]
-              then
-                base=$(jq -r .tag_name <<<"${night}" | sed 's/-nightly.*//')
-                newest=$(printf '%s\n%s\n' "${latest}" "${base}" | sort -V | tail -n 1)
-                if [[ "${base}" == "${newest}" && "${base}" != "${latest}" ]]
-                then
-                  release=${night}
-                fi
-              fi
-            fi
-          fi
-          tag=$(jq -r .tag_name <<<"${release}")
-          if [[ ! "${tag}" =~ ${stable} ]] && [[ "${FORMULA}" == nsgo || ! "${tag}" =~ ${nightly} ]]
-          then
-            echo "::error::release ${tag} is not a tag ${FORMULA} takes"
-            exit 1
-          fi
-          version=${tag#v}
+          # Again, as a newer release may have replaced the one found before this job was queued.
+          tag=$(script/find-release.sh "${FORMULA}" "${REQUESTED}")
           echo "tag=${tag}" >>"${GITHUB_OUTPUT}"
 
-          current=""
-          if [[ -f "Formula/${FORMULA}.rb" ]]
-          then
-            current=$(sed -n 's|.*/releases/download/\(v[^/]*\)/.*|\1|p' "Formula/${FORMULA}.rb" | sort -u)
-          fi
-          if [[ "${current}" == "${tag}" ]]
-          then
-            echo "::notice::Formula/${FORMULA}.rb already installs ${tag}"
-            echo "skip=true" >>"${GITHUB_OUTPUT}"
-            exit 0
-          fi
-
-          assets=$(jq -r '.assets[].name' <<<"${release}")
-          if ! grep -qx checksums.txt <<<"${assets}"
-          then
-            # Releases before v0.3.4 carry no binaries; a scheduled run waits for one that does.
-            if [[ -n "${REQUESTED}" ]]
-            then
-              echo "::error::release ${tag} has no checksums.txt"
-              exit 1
-            fi
-            echo "::notice::release ${tag} has no checksums.txt, so no binaries for the formula yet"
-            echo "skip=true" >>"${GITHUB_OUTPUT}"
-            exit 0
-          fi
-          missing=""
-          for platform in darwin_arm64 darwin_amd64 linux_amd64 linux_arm64
-          do
-            archive="nsgo_${version}_${platform}.tar.gz"
-            grep -qxF "${archive}" <<<"${assets}" || missing="${missing} ${archive}"
-          done
-          if [[ -n "${missing}" ]]
-          then
-            echo "::error::release ${tag} lacks${missing}"
-            exit 1
-          fi
-          echo "skip=false" >>"${GITHUB_OUTPUT}"
-
       - name: Write the formula
-        if: steps.release.outputs.skip == 'false'
+        if: steps.release.outputs.tag != ''
         env:
           TAG: ${{ steps.release.outputs.tag }}
           FORMULA: ${{ matrix.formula }}
@@ -138,7 +113,7 @@ jobs:
           fi
 
       - name: Audit, install and test the formula
-        if: steps.release.outputs.skip == 'false'
+        if: steps.release.outputs.tag != ''
         env:
           FORMULA: ${{ steps.brew.outputs.tap-name }}/${{ matrix.formula }}
         run: |
@@ -148,7 +123,7 @@ jobs:
           brew test "${FORMULA}"
 
       - name: Commit the formula
-        if: steps.release.outputs.skip == 'false'
+        if: steps.release.outputs.tag != ''
         env:
           TAG: ${{ steps.release.outputs.tag }}
           FORMULA: ${{ matrix.formula }}
