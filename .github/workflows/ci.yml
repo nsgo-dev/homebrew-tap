@@ -1,4 +1,4 @@
-# Checks the tap on macOS and Linux: brew style over the formulas and scripts, the generator's tests against fake releases, a fake release's nsgo and a fake nightly's nsgo-nightly audited, installed and tested, and the committed Formula/nsgo.rb and Formula/nsgo-nightly.rb, once update.yml has written them, audited, installed and tested too.
+# Checks the tap on macOS and Linux: brew style over the formulas and scripts, the scripts' tests against fake releases, a fake release's nsgo and a fake nightly's nsgo-nightly audited, installed and tested, and the committed Formula/nsgo.rb and Formula/nsgo-nightly.rb, once update.yml has written them, audited, installed and tested too.
 name: ci
 
 on:
@@ -61,6 +61,9 @@ jobs:
           brew test "${FORMULA}"
           nsgo version
           brew uninstall --formula "${FORMULA}"
+
+      - name: Test finding a release
+        run: script/test-find-release.sh
 
       - name: Test the generator
         run: script/test-generator.sh "${RUNNER_TEMP}/fake/nsgo.rb"

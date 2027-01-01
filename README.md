@@ -25,7 +25,7 @@ The formula exists from the first nsgo release that publishes prebuilt archives,
 
 ## How the formula follows releases
 
-`Formula/nsgo.rb` and `Formula/nsgo-nightly.rb` are generated, never edited by hand. The [update workflow](.github/workflows/update.yml) runs every hour and on demand (Actions, update, Run workflow, with an optional tag such as `v0.3.4` for `nsgo` or `v0.5.1-nightly.20261204` for `nsgo-nightly`), once for each formula, one after the other. For `nsgo` it reads the latest nsgo release; for `nsgo-nightly` the latest nightly prerelease, unless the latest release is newer, as a nightly `X.Y.(Z+1)-nightly.YYYYMMDD` follows the release `X.Y.Z`. Then it:
+`Formula/nsgo.rb` and `Formula/nsgo-nightly.rb` are generated, never edited by hand. The [update workflow](.github/workflows/update.yml) runs every hour and on demand (Actions, update, Run workflow, with an optional tag such as `v0.3.4` for `nsgo` or `v0.5.1-nightly.20261204` for `nsgo-nightly`), once for each formula. `script/find-release.sh` decides on Linux whether a formula has a release to take, and only then does a macOS job update it, one formula after the other. For `nsgo` it reads the latest nsgo release; for `nsgo-nightly` the latest nightly prerelease, unless the latest release is newer, as a nightly `X.Y.(Z+1)-nightly.YYYYMMDD` follows the release `X.Y.Z`. Then it:
 
 - does nothing when the formula already installs that release, or when the release has no `checksums.txt` yet, as releases before v0.3.4 have none;
 - refuses a release whose assets or `checksums.txt` lack any of `nsgo_<version>_darwin_arm64.tar.gz`, `nsgo_<version>_darwin_amd64.tar.gz`, `nsgo_<version>_linux_arm64.tar.gz` and `nsgo_<version>_linux_amd64.tar.gz`;
@@ -51,7 +51,7 @@ It downloads `https://github.com/nsgo-dev/nsgo/releases/download/v0.3.4/checksum
 script/test-generator.sh /tmp/fake/nsgo.rb
 ```
 
-It builds fake releases with `script/fake-release.sh`, whose archives hold an `nsgo` script printing `nsgo v<version>`, and checks that a complete release yields every archive's URL with its own checksum, that `--nightly` writes `NsgoNightly` with the nightly's version and each formula conflicts with the other, that a second run changes nothing, and that a release lacking an archive, a malformed `checksums.txt`, a tag not of the form `vX.Y.Z` and a missing `checksums.txt` are refused. The [CI workflow](.github/workflows/ci.yml) runs it on macOS and Linux for every pull request, then audits, installs and tests the fake release's `nsgo` and the fake nightly's `nsgo-nightly` through the tap, and does the same for the committed formulas once they exist.
+It builds fake releases with `script/fake-release.sh`, whose archives hold an `nsgo` script printing `nsgo v<version>`, and checks that a complete release yields every archive's URL with its own checksum, that `--nightly` writes `NsgoNightly` with the nightly's version and each formula conflicts with the other, that a second run changes nothing, and that a release lacking an archive, a malformed `checksums.txt`, a tag not of the form `vX.Y.Z` and a missing `checksums.txt` are refused. `script/test-find-release.sh` does the same for `script/find-release.sh`, with a `gh` that answers from files. The [CI workflow](.github/workflows/ci.yml) runs both on macOS and Linux for every pull request, then audits, installs and tests the fake release's `nsgo` and the fake nightly's `nsgo-nightly` through the tap, and does the same for the committed formulas once they exist.
 
 ## License
 
